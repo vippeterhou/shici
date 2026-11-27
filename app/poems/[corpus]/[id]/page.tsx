@@ -11,7 +11,11 @@ import {
 import { displayLineType } from "@/lib/format-combinations";
 import { getPoemProsody } from "@/lib/prosody-data";
 import { getPoemDisplayLines } from "@/lib/poem-lines";
-import { PoemBody, ProsodyControls } from "@/components/poem-prosody";
+import {
+  PoemBody,
+  ProsodyControls,
+  ProsodyProvider,
+} from "@/components/poem-prosody";
 
 interface PoemPageProps {
   params: Promise<{ corpus: string; id: string }>;
@@ -83,8 +87,9 @@ export default async function PoemPage({ params }: PoemPageProps) {
           <span>{poem.title}</span>
         </nav>
       </header>
-      <div className="reader-wrap">
-        <article className="reader-panel">
+      <ProsodyProvider key={poem.id}>
+        <div className="reader-wrap">
+          <article className="reader-panel">
           <h1 className="reader-title">{poem.title}</h1>
           <p className="reader-author">{poem.author}</p>
           {prosody ? <ProsodyControls analysis={prosody} placement="mobile" /> : null}
@@ -222,8 +227,9 @@ export default async function PoemPage({ params }: PoemPageProps) {
             </div>
           ) : null}
           {prosody ? <ProsodyControls analysis={prosody} placement="desktop" /> : null}
-        </aside>
-      </div>
+          </aside>
+        </div>
+      </ProsodyProvider>
     </div>
   );
 }

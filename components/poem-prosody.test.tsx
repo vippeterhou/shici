@@ -1,7 +1,12 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
-import { PoemBody, ProsodyControls, ReadingDetails } from "./poem-prosody";
+import {
+  PoemBody,
+  ProsodyControls,
+  ProsodyProvider,
+  ReadingDetails,
+} from "./poem-prosody";
 import type { ProsodyBook } from "@/lib/prosody";
 
 const guangyun: ProsodyBook = {
@@ -18,11 +23,13 @@ const pingshuiyun: ProsodyBook = {
 describe("prosody reader", () => {
   it("preserves ordinary reading before the switch is enabled", () => {
     const html = renderToStaticMarkup(
-      <PoemBody
-        paragraphs={["牀前明月光，", "疑是地上霜。"]}
-        lines={null}
-        analysis={null}
-      />,
+      <ProsodyProvider>
+        <PoemBody
+          paragraphs={["牀前明月光，", "疑是地上霜。"]}
+          lines={null}
+          analysis={null}
+        />
+      </ProsodyProvider>,
     );
     expect(html).toContain("<p>牀前明月光，</p><p>疑是地上霜。</p>");
     expect(html).not.toContain("prosody-character");
@@ -30,11 +37,13 @@ describe("prosody reader", () => {
 
   it("uses structural lines for the default couplet layout", () => {
     const html = renderToStaticMarkup(
-      <PoemBody
-        paragraphs={["一一一一一，二二二二二。三三三三三，四四四四四。"]}
-        lines={["一一一一一，", "二二二二二。", "三三三三三，", "四四四四四。"]}
-        analysis={null}
-      />,
+      <ProsodyProvider>
+        <PoemBody
+          paragraphs={["一一一一一，二二二二二。三三三三三，四四四四四。"]}
+          lines={["一一一一一，", "二二二二二。", "三三三三三，", "四四四四四。"]}
+          analysis={null}
+        />
+      </ProsodyProvider>,
     );
     expect(html.match(/prosody-plain-couplet/g)).toHaveLength(2);
     expect(html).toContain("一一一一一，二二二二二。");
@@ -78,10 +87,12 @@ describe("prosody reader", () => {
 
   it("offers both rhyme books and identifies Pingshui supplemental entries", () => {
     const controls = renderToStaticMarkup(
-      <ProsodyControls
-        analysis={{ status: "ready", books: [guangyun, pingshuiyun] }}
-        placement="desktop"
-      />,
+      <ProsodyProvider>
+        <ProsodyControls
+          analysis={{ status: "ready", books: [guangyun, pingshuiyun] }}
+          placement="desktop"
+        />
+      </ProsodyProvider>,
     );
     expect(controls).toContain('aria-label="切换韵书"');
     expect(controls).toContain('data-active="true"><input type="radio"');
@@ -112,10 +123,12 @@ describe("prosody reader", () => {
 
   it("disables the switch with an explicit explanation if data is unavailable", () => {
     const html = renderToStaticMarkup(
-      <ProsodyControls
-        analysis={{ status: "unavailable", message: "当前数据版本未包含广韵字典。" }}
-        placement="desktop"
-      />,
+      <ProsodyProvider>
+        <ProsodyControls
+          analysis={{ status: "unavailable", message: "当前数据版本未包含广韵字典。" }}
+          placement="desktop"
+        />
+      </ProsodyProvider>,
     );
     expect(html).toContain('role="switch"');
     expect(html).toContain('disabled=""');

@@ -1,6 +1,14 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   rhymeLabels,
   toneLabel,
@@ -9,24 +17,22 @@ import {
   type ProsodyToken,
 } from "@/lib/prosody";
 
-const storageKey = "shici-prosody-enabled";
-const changeEvent = "shici-prosody-change";
-const bookStorageKey = "shici-prosody-book";
-const bookChangeEvent = "shici-prosody-book-change";
+const ProsodyContext = createContext<{
+  enabled: boolean;
+  setEnabled: (enabled: boolean) => void;
+  bookKey: string | null;
+  setBookKey: (bookKey: string) => void;
+} | null>(null);
 
-function createStorageSubscription(changeEventName: string) {
-  return (onChange: () => void) => {
-    window.addEventListener(changeEventName, onChange);
-    window.addEventListener("storage", onChange);
-    return () => {
-      window.removeEventListener(changeEventName, onChange);
-      window.removeEventListener("storage", onChange);
-    };
-  };
+export function ProsodyProvider({ children }: { children: ReactNode }) {
+  const [enabled, setEnabled] = useState(false);
+  const [bookKey, setBookKey] = useState<string | null>(null);
+  return (
+    <ProsodyContext value={{ enabled, setEnabled, bookKey, setBookKey }}>
+      {children}
+    </ProsodyContext>
+  );
 }
-
-const subscribe = createStorageSubscription(changeEvent);
-const subscribeBook = createStorageSubscription(bookChangeEvent);
 
 function groupCouplets<T>(lines: T[]): T[][] {
   return Array.from(
@@ -35,25 +41,17 @@ function groupCouplets<T>(lines: T[]): T[][] {
   );
 }
 
-function useProsodyEnabled() {
-  return useSyncExternalStore(
-    subscribe,
-    () => window.localStorage.getItem(storageKey) === "true",
-    () => false,
-  );
+function useProsody() {
+  const context = useContext(ProsodyContext);
+  if (!context) {
+    throw new Error("Prosody controls must be rendered inside ProsodyProvider.");
+  }
+  return context;
 }
 
 function useProsodyBook(books: ProsodyBook[]): ProsodyBook | null {
-  const defaultKey = books[0]?.key ?? "";
-  const selectedKey = useSyncExternalStore(
-    subscribeBook,
-    () => {
-      const stored = window.localStorage.getItem(bookStorageKey);
-      return books.some((book) => book.key === stored) ? stored! : defaultKey;
-    },
-    () => defaultKey,
-  );
-  return books.find((book) => book.key === selectedKey) ?? books[0] ?? null;
+  const { bookKey } = useProsody();
+  return books.find((book) => book.key === bookKey) ?? books[0] ?? null;
 }
 
 export function ProsodyControls({
@@ -63,7 +61,7 @@ export function ProsodyControls({
   analysis: PoemProsody;
   placement: "desktop" | "mobile";
 }) {
-  const enabled = useProsodyEnabled();
+  const { enabled, setEnabled, setBookKey } = useProsody();
   const descriptionId = useId();
   const bookPickerId = useId();
   const available = analysis.status === "ready";
@@ -83,8 +81,7 @@ export function ProsodyControls({
           checked={available && enabled}
           disabled={!available}
           onChange={(event) => {
-            window.localStorage.setItem(storageKey, String(event.target.checked));
-            window.dispatchEvent(new Event(changeEvent));
+            setEnabled(event.target.checked);
           }}
         />
       </label>
@@ -110,8 +107,7 @@ export function ProsodyControls({
                   checked={activeBook.key === book.key}
                   disabled={!enabled}
                   onChange={() => {
-                    window.localStorage.setItem(bookStorageKey, book.key);
-                    window.dispatchEvent(new Event(bookChangeEvent));
+                    setBookKey(book.key);
                   }}
                 />
                 <span>{book.label}</span>
@@ -136,7 +132,7 @@ export function PoemBody({
   lines: string[] | null;
   analysis: PoemProsody | null;
 }) {
-  const enabled = useProsodyEnabled();
+  const { enabled } = useProsody();
   const books = analysis?.status === "ready" ? analysis.books : [];
   const activeBook = useProsodyBook(books);
   const [selected, setSelected] = useState<{
