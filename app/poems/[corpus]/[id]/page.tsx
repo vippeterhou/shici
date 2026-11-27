@@ -9,7 +9,6 @@ import {
   poemHref,
 } from "@/lib/format";
 import { displayLineType } from "@/lib/format-combinations";
-import { getPoemProsody } from "@/lib/prosody-data";
 import { getPoemDisplayLines } from "@/lib/poem-lines";
 import {
   PoemBody,
@@ -20,6 +19,9 @@ import {
 interface PoemPageProps {
   params: Promise<{ corpus: string; id: string }>;
 }
+
+const historicalProsodyNotice =
+  "本站目前所引韵书有限，相关标注未必能准确反映本作品当时的声韵情况，仅供参考。";
 
 export const dynamic = "force-dynamic";
 
@@ -56,7 +58,13 @@ export default async function PoemPage({ params }: PoemPageProps) {
   }
   const adjacent = getAdjacentPoems(corpusKey, id);
   const displayLines = getPoemDisplayLines(poem);
-  const prosody = getPoemProsody(poem, displayLines);
+  const visibleTags = poem.tags.filter(
+    (tag) => tag !== poem.chapter && tag !== poem.section,
+  );
+  const prosodyNotice = ["shijing", "hwlcs", "sc300", "qsc"].includes(corpusKey)
+    ? historicalProsodyNotice
+    : undefined;
+  const prosodyUrl = `/api/poems/${encodeURIComponent(corpusKey)}/${encodeURIComponent(id)}/prosody`;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "CreativeWork",
@@ -87,17 +95,16 @@ export default async function PoemPage({ params }: PoemPageProps) {
           <span>{poem.title}</span>
         </nav>
       </header>
-      <ProsodyProvider key={poem.id}>
+      <ProsodyProvider key={poem.id} prosodyUrl={prosodyUrl}>
         <div className="reader-wrap">
           <article className="reader-panel">
           <h1 className="reader-title">{poem.title}</h1>
           <p className="reader-author">{poem.author}</p>
-          {prosody ? <ProsodyControls analysis={prosody} placement="mobile" /> : null}
+          <ProsodyControls placement="mobile" notice={prosodyNotice} />
           <PoemBody
             key={poem.id}
             paragraphs={poem.paragraphs}
             lines={displayLines}
-            analysis={prosody}
           />
           <nav className="adjacent-nav" aria-label="相邻作品">
             {adjacent.previous ? (
@@ -130,6 +137,17 @@ export default async function PoemPage({ params }: PoemPageProps) {
                 </Link>
               </dd>
             </div>
+            {poem.chapter ? (
+              <div>
+                <dt>篇章</dt>
+                <dd className="reader-meta-pills">
+                  <span className="tag">{poem.chapter}</span>
+                  {poem.section ? (
+                    <span className="tag">{poem.section}</span>
+                  ) : null}
+                </dd>
+              </div>
+            ) : null}
             <div>
               <dt>时代</dt>
               <dd>{corpus.era}</dd>
@@ -207,26 +225,17 @@ export default async function PoemPage({ params }: PoemPageProps) {
                 </dd>
               </div>
             ) : null}
-            {poem.chapter ? (
-              <div>
-                <dt>篇章</dt>
-                <dd>
-                  {poem.chapter}
-                  {poem.section ? ` · ${poem.section}` : ""}
-                </dd>
-              </div>
-            ) : null}
           </dl>
-          {poem.tags.length ? (
+          {visibleTags.length ? (
             <div className="tag-list">
-              {poem.tags.map((tag) => (
+              {visibleTags.map((tag) => (
                 <span className="tag" key={tag}>
                   {tag}
                 </span>
               ))}
             </div>
           ) : null}
-          {prosody ? <ProsodyControls analysis={prosody} placement="desktop" /> : null}
+          <ProsodyControls placement="desktop" notice={prosodyNotice} />
           </aside>
         </div>
       </ProsodyProvider>

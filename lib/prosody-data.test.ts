@@ -1,8 +1,18 @@
 import Database from "better-sqlite3";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getPoemProsody } from "@/lib/prosody-data";
-import { rhymeLabels, supportsProsody, toneLabel } from "@/lib/prosody";
-import { getPoemDisplayLines, splitPoemLines } from "@/lib/poem-lines";
+import {
+  fromProsodyPayload,
+  rhymeLabels,
+  supportsProsody,
+  toProsodyPayload,
+  toneLabel,
+} from "@/lib/prosody";
+import {
+  getPoemDisplayLines,
+  getPoemProsodyLines,
+  splitPoemLines,
+} from "@/lib/poem-lines";
 import type { Poem } from "@/lib/types";
 
 vi.mock("server-only", () => ({}));
@@ -66,27 +76,14 @@ afterEach(() => {
 });
 
 describe("poem prosody", () => {
-  it.each([[5, 4], [5, 8], [7, 4], [7, 8]])(
-    "supports the requested regulated-verse structures: %i by %i",
-    (uniformSentenceLength, sentenceCount) => {
-      expect(supportsProsody(poem({ uniformSentenceLength, sentenceCount }))).toBe(true);
-      expect(supportsProsody(poem({
-        corpus: "qts",
-        uniformSentenceLength,
-        sentenceCount,
-      }))).toBe(true);
-      expect(supportsProsody(poem({
-        corpus: "qss",
-        uniformSentenceLength,
-        sentenceCount,
-      }))).toBe(true);
-    },
-  );
-
-  it("leaves other corpora and structures untouched", () => {
-    expect(getPoemProsody(poem({ corpus: "qsc" }))).toBeNull();
-    expect(getPoemProsody(poem({ sentenceCount: 12 }))).toBeNull();
-    expect(getPoemProsody(poem({ uniformSentenceLength: null }))).toBeNull();
+  it("supports every non-empty poem collection and structure", () => {
+    expect(supportsProsody(poem({ corpus: "qsc" }))).toBe(true);
+    expect(supportsProsody(poem({
+      sentenceCount: 12,
+      sentenceLengths: Array(12).fill(5),
+    }))).toBe(true);
+    expect(supportsProsody(poem({ uniformSentenceLength: null }))).toBe(true);
+    expect(supportsProsody(poem({ sentenceCount: 0 }))).toBe(false);
   });
 
   it("splits paired sentences and retains punctuation and supplementary characters", () => {
@@ -108,6 +105,28 @@ describe("poem prosody", () => {
     ]);
   });
 
+  it.each(["shijing", "sc300", "qsc"])(
+    "preserves source paragraphs for %s",
+    (corpus) => {
+      expect(getPoemDisplayLines(poem({ corpus }))).toBeNull();
+    },
+  );
+
+  it("derives analysis lines for non-uniform poetry without changing display layout", () => {
+    const value = poem({
+      corpus: "qsc",
+      paragraphs: ["清清清，清清清清思。"],
+      sentenceCount: 2,
+      sentenceLengths: [3, 5],
+      uniformSentenceLength: null,
+      characterCount: 8,
+      lineType: "杂言",
+    });
+    expect(getPoemDisplayLines(value)).toBeNull();
+    expect(getPoemProsodyLines(value)).toEqual(["清清清，", "清清清清思。"]);
+    expect(getPoemProsody(value)?.status).toBe("ready");
+  });
+
   it("combines original and alias candidates without selecting or duplicating readings", () => {
     const analysis = getPoemProsody(poem());
     expect(analysis?.status).toBe("ready");
@@ -117,6 +136,7 @@ describe("poem prosody", () => {
     ]);
     const guangyun = analysis.books[0];
     expect(guangyun.lines).toHaveLength(4);
+    expect(guangyun.paragraphLineCounts).toEqual([2, 2]);
     const tokens = guangyun.lines[0].tokens;
     expect(tokens[0]).toEqual({
       character: "清",
@@ -141,6 +161,8 @@ describe("poem prosody", () => {
       .toEqual(["蕭韵"]);
     expect(toneLabel(pingshuiyun.lines[1].tokens[4].readings!)).toBe("平/仄");
     expect(pingshuiyun.lines[2].tokens[4].readings![0].supplementKind).toBe("詞");
+
+    expect(fromProsodyPayload(toProsodyPayload(analysis))).toEqual(analysis);
   });
 
   it("keeps tonal and rhyme uncertainty separate", () => {
@@ -166,8 +188,11 @@ describe("poem prosody", () => {
     });
   });
 
-  it("does not annotate text inconsistent with its format metadata", () => {
-    expect(() => getPoemProsody(poem({ paragraphs: ["清清清清瀟。"] })))
-      .toThrow("Poem structure does not match");
+  it("analyzes source punctuation when format metadata is inconsistent", () => {
+    const analysis = getPoemProsody(poem({ paragraphs: ["清清清清瀟。"] }));
+    expect(analysis?.status).toBe("ready");
+    if (analysis?.status !== "ready") throw new Error("Missing analysis");
+    expect(analysis.books[0].lines.map((line) => line.text))
+      .toEqual(["清清清清瀟。"]);
   });
 });

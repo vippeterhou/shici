@@ -10,9 +10,11 @@ import {
   type ReactNode,
 } from "react";
 import {
+  fromProsodyPayload,
   rhymeLabels,
   toneLabel,
   type PoemProsody,
+  type PoemProsodyPayload,
   type ProsodyBook,
   type ProsodyToken,
 } from "@/lib/prosody";
@@ -22,14 +24,99 @@ const ProsodyContext = createContext<{
   setEnabled: (enabled: boolean) => void;
   bookKey: string | null;
   setBookKey: (bookKey: string) => void;
+  analysis: PoemProsody | null;
+  loading: boolean;
+  error: string | null;
 } | null>(null);
+const ProsodyDisplayContext = createContext<ProsodyBook | null | undefined>(
+  undefined,
+);
 
-export function ProsodyProvider({ children }: { children: ReactNode }) {
+export function ProsodyProvider({
+  children,
+  prosodyUrl,
+  initialAnalysis = null,
+}: {
+  children: ReactNode;
+  prosodyUrl: string;
+  initialAnalysis?: PoemProsody | null;
+}) {
   const [enabled, setEnabled] = useState(false);
   const [bookKey, setBookKey] = useState<string | null>(null);
+  const [analysis, setAnalysis] = useState<PoemProsody | null>(initialAnalysis);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const request = useRef<AbortController | null>(null);
+  const books = analysis?.status === "ready" ? analysis.books : [];
+  const activeBook = books.find((book) => book.key === bookKey) ?? books[0] ?? null;
+  const displayBook = enabled ? activeBook : null;
+
+  useEffect(() => () => request.current?.abort(), []);
+
+  const updateEnabled = (nextEnabled: boolean) => {
+    if (!nextEnabled) {
+      setEnabled(false);
+      return;
+    }
+    if (analysis?.status === "unavailable") {
+      return;
+    }
+    setEnabled(true);
+    if (analysis || request.current) {
+      return;
+    }
+    const controller = new AbortController();
+    request.current = controller;
+    setLoading(true);
+    setError(null);
+    void fetch(prosodyUrl, { signal: controller.signal })
+      .then(async (response) => {
+        const payload: unknown = await response.json();
+        if (
+          !response.ok ||
+          !payload ||
+          typeof payload !== "object" ||
+          !("status" in payload) ||
+          (payload.status !== "ready" && payload.status !== "unavailable")
+        ) {
+          throw new Error(`Prosody request failed with status ${response.status}`);
+        }
+        const nextAnalysis = fromProsodyPayload(payload as PoemProsodyPayload);
+        setAnalysis(nextAnalysis);
+        if (nextAnalysis.status === "unavailable") {
+          setEnabled(false);
+        }
+      })
+      .catch((cause: unknown) => {
+        if (cause instanceof DOMException && cause.name === "AbortError") {
+          return;
+        }
+        setEnabled(false);
+        setError("声韵分析计算失败，请重试。");
+      })
+      .finally(() => {
+        if (request.current === controller) {
+          request.current = null;
+          setLoading(false);
+        }
+      });
+  };
+
   return (
-    <ProsodyContext value={{ enabled, setEnabled, bookKey, setBookKey }}>
-      {children}
+    <ProsodyContext
+      value={{
+        enabled,
+        setEnabled: updateEnabled,
+        bookKey,
+        setBookKey,
+        analysis,
+        loading,
+        error,
+      }}
+    >
+      <ProsodyDisplayContext value={displayBook}>
+        {children}
+      </ProsodyDisplayContext>
     </ProsodyContext>
   );
 }
@@ -41,6 +128,15 @@ function groupCouplets<T>(lines: T[]): T[][] {
   );
 }
 
+function groupByCounts<T>(values: T[], counts: number[]): T[][] {
+  let offset = 0;
+  return counts.map((count) => {
+    const group = values.slice(offset, offset + count);
+    offset += count;
+    return group;
+  });
+}
+
 function useProsody() {
   const context = useContext(ProsodyContext);
   if (!context) {
@@ -49,44 +145,67 @@ function useProsody() {
   return context;
 }
 
-function useProsodyBook(books: ProsodyBook[]): ProsodyBook | null {
-  const { bookKey } = useProsody();
-  return books.find((book) => book.key === bookKey) ?? books[0] ?? null;
+function useDisplayedProsodyBook(): ProsodyBook | null {
+  const book = useContext(ProsodyDisplayContext);
+  if (book === undefined) {
+    throw new Error("Poem body must be rendered inside ProsodyProvider.");
+  }
+  return book;
 }
 
 export function ProsodyControls({
-  analysis,
+  notice,
   placement,
 }: {
-  analysis: PoemProsody;
+  notice?: string;
   placement: "desktop" | "mobile";
 }) {
-  const { enabled, setEnabled, setBookKey } = useProsody();
+  const {
+    enabled,
+    setEnabled,
+    bookKey,
+    setBookKey,
+    analysis,
+    loading,
+    error,
+  } = useProsody();
   const descriptionId = useId();
   const bookPickerId = useId();
-  const available = analysis.status === "ready";
-  const books = available ? analysis.books : [];
-  const activeBook = useProsodyBook(books);
+  const unavailable = analysis?.status === "unavailable";
+  const books = analysis?.status === "ready" ? analysis.books : [];
+  const activeBook =
+    books.find((book) => book.key === bookKey) ?? books[0] ?? null;
+  const description = unavailable ? analysis.message : error;
+
   return (
     <section
       className={`prosody-controls prosody-controls-${placement}`}
       aria-label="声韵分析"
+      aria-busy={loading}
     >
       <label className="prosody-switch">
-        <span>声韵分析</span>
+        <span className="prosody-switch-copy">
+          声韵分析
+          {loading ? (
+            <span className="prosody-loading-spinner" aria-hidden />
+          ) : null}
+        </span>
         <input
           type="checkbox"
           role="switch"
-          aria-describedby={available ? undefined : descriptionId}
-          checked={available && enabled}
-          disabled={!available}
+          aria-describedby={description ? descriptionId : undefined}
+          checked={enabled}
+          disabled={loading || unavailable}
           onChange={(event) => {
             setEnabled(event.target.checked);
           }}
         />
       </label>
-      {books.length > 1 && activeBook ? (
-        <div className="prosody-book-picker" data-disabled={!enabled}>
+      <span className="sr-only" role="status" aria-live="polite">
+        {loading ? "正在计算声韵…" : ""}
+      </span>
+      {enabled && books.length > 1 && activeBook ? (
+        <div className="prosody-book-picker">
           <span className="prosody-book-label" id={bookPickerId}>韵书</span>
           <div
             className="prosody-book-segments"
@@ -105,7 +224,6 @@ export function ProsodyControls({
                   name={`${bookPickerId}-book`}
                   value={book.key}
                   checked={activeBook.key === book.key}
-                  disabled={!enabled}
                   onChange={() => {
                     setBookKey(book.key);
                   }}
@@ -116,9 +234,8 @@ export function ProsodyControls({
           </div>
         </div>
       ) : null}
-      {analysis.status === "unavailable" ? (
-        <p id={descriptionId}>{analysis.message}</p>
-      ) : null}
+      {enabled && notice ? <p className="prosody-notice">{notice}</p> : null}
+      {description ? <p id={descriptionId}>{description}</p> : null}
     </section>
   );
 }
@@ -126,22 +243,18 @@ export function ProsodyControls({
 export function PoemBody({
   paragraphs,
   lines,
-  analysis,
 }: {
   paragraphs: string[];
   lines: string[] | null;
-  analysis: PoemProsody | null;
 }) {
-  const { enabled } = useProsody();
-  const books = analysis?.status === "ready" ? analysis.books : [];
-  const activeBook = useProsodyBook(books);
+  const activeBook = useDisplayedProsodyBook();
   const [selected, setSelected] = useState<{
     token: ProsodyToken;
     book: ProsodyBook;
   } | null>(null);
   const dialog = useRef<HTMLDialogElement>(null);
   const headingId = useId();
-  const annotated = enabled && activeBook !== null;
+  const annotated = activeBook !== null;
 
   useEffect(() => {
     if (selected && annotated) {
@@ -173,67 +286,82 @@ export function PoemBody({
     );
   }
 
-  const couplets = groupCouplets(activeBook.lines);
+  const renderTokens = (line: ProsodyBook["lines"][number]) => {
+    const endingIndex = line.tokens.findLastIndex((token) => token.readings !== null);
+    const ending = line.tokens[endingIndex];
+    const rhymes = rhymeLabels(ending.readings!);
+    return line.tokens.map((token, tokenIndex) => {
+      if (token.readings === null) {
+        return (
+          <span className="prosody-punctuation" aria-hidden key={tokenIndex}>
+            {token.character}
+          </span>
+        );
+      }
+      const tone = toneLabel(token.readings);
+      const character = (
+        <button
+          type="button"
+          className={`prosody-character${tone === "平/仄" || tone === "?" ? " prosody-uncertain" : ""}`}
+          key={tokenIndex}
+          aria-label={`${token.character}：${tone === "?" ? "未匹配" : tone}，查看声韵候选`}
+          aria-haspopup="dialog"
+          onClick={() => setSelected({ token, book: activeBook })}
+        >
+          <span className="prosody-tone" data-tone={tone}>{tone}</span>
+          <span className="prosody-glyph">{token.character}</span>
+        </button>
+      );
+      if (tokenIndex !== endingIndex) {
+        return character;
+      }
+      return (
+        <span className="prosody-ending" key={tokenIndex}>
+          {character}
+          <button
+            type="button"
+            className="prosody-rhyme"
+            aria-label={`句末字${ending.character}：${rhymes.join("、")}，查看声韵候选`}
+            aria-haspopup="dialog"
+            onClick={() => setSelected({ token: ending, book: activeBook })}
+          >
+            {rhymes.map((rhyme) => <span key={rhyme}>{rhyme}</span>)}
+          </button>
+        </span>
+      );
+    });
+  };
 
   return (
     <>
       <div className="reader-body reader-body-prosody">
-        <div className="prosody-lines">
-          {couplets.map((couplet, coupletIndex) => (
-            <div className="prosody-couplet" key={coupletIndex}>
-              {couplet.map((line, lineIndex) => {
-                const endingIndex = line.tokens.findLastIndex((token) => token.readings !== null);
-                const ending = line.tokens[endingIndex];
-                const rhymes = rhymeLabels(ending.readings!);
-                return (
-                  <div className="prosody-line" key={coupletIndex * 2 + lineIndex}>
-                    <div className="prosody-line-text" aria-label={line.text}>
-                      {line.tokens.map((token, tokenIndex) => {
-                        if (token.readings === null) {
-                          return (
-                            <span className="prosody-punctuation" aria-hidden key={tokenIndex}>
-                              {token.character}
-                            </span>
-                          );
-                        }
-                        const tone = toneLabel(token.readings);
-                        const character = (
-                          <button
-                            type="button"
-                            className={`prosody-character${tone === "平/仄" || tone === "?" ? " prosody-uncertain" : ""}`}
-                            key={tokenIndex}
-                            aria-label={`${token.character}：${tone === "?" ? "未匹配" : tone}，查看声韵候选`}
-                            aria-haspopup="dialog"
-                            onClick={() => setSelected({ token, book: activeBook })}
-                          >
-                            <span className="prosody-tone" data-tone={tone}>{tone}</span>
-                            <span className="prosody-glyph">{token.character}</span>
-                          </button>
-                        );
-                        if (tokenIndex !== endingIndex) {
-                          return character;
-                        }
-                        return (
-                          <span className="prosody-ending" key={tokenIndex}>
-                            {character}
-                            <button
-                              type="button"
-                              className="prosody-rhyme"
-                              aria-label={`句末字${ending.character}：${rhymes.join("、")}，查看声韵候选`}
-                              aria-haspopup="dialog"
-                              onClick={() => setSelected({ token: ending, book: activeBook })}
-                            >
-                              {rhymes.map((rhyme) => <span key={rhyme}>{rhyme}</span>)}
-                            </button>
-                          </span>
-                        );
-                      })}
+        <div className={`prosody-lines${lines ? "" : " prosody-lines-original"}`}>
+          {lines
+            ? groupCouplets(activeBook.lines).map((couplet, coupletIndex) => (
+                <div className="prosody-couplet" key={coupletIndex}>
+                  {couplet.map((line, lineIndex) => (
+                    <div className="prosody-line" key={coupletIndex * 2 + lineIndex}>
+                      <div className="prosody-line-text" aria-label={line.text}>
+                        {renderTokens(line)}
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          ))}
+                  ))}
+                </div>
+              ))
+            : groupByCounts(activeBook.lines, activeBook.paragraphLineCounts)
+                .map((paragraphLines, paragraphIndex) => (
+                  <p className="prosody-original-paragraph" key={paragraphIndex}>
+                    {paragraphLines.map((line, lineIndex) => (
+                      <span
+                        className="prosody-original-line"
+                        aria-label={line.text}
+                        key={lineIndex}
+                      >
+                        {renderTokens(line)}
+                      </span>
+                    ))}
+                  </p>
+                ))}
         </div>
       </div>
       <dialog

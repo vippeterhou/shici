@@ -11,7 +11,7 @@ import {
   type ProsodyBook,
   type PoemProsody,
 } from "@/lib/prosody";
-import { getPoemDisplayLines } from "@/lib/poem-lines";
+import { getPoemProsodyLines } from "@/lib/poem-lines";
 import type { Poem } from "@/lib/types";
 import { isHanCharacter } from "@/scripts/ngrams.mjs";
 
@@ -32,20 +32,24 @@ interface PingshuiReadingRow {
 
 export function getPoemProsody(
   poem: Poem,
-  displayLines: string[] | null = getPoemDisplayLines(poem),
 ): PoemProsody | null {
   if (!supportsProsody(poem)) {
     return null;
   }
-  if (!displayLines) {
+  const paragraphLines = poem.paragraphs.map((paragraph) =>
+    getPoemProsodyLines({ paragraphs: [paragraph] }) ?? []
+  );
+  const lines = paragraphLines.flat();
+  if (!lines.length) {
     throw new Error(`Poem structure does not match prosody lines: ${poem.id}`);
   }
+  const paragraphLineCounts = paragraphLines.map((paragraph) => paragraph.length);
   const characters = [
-    ...new Set(displayLines.flatMap((line) => [...line].filter(isHanCharacter))),
+    ...new Set(lines.flatMap((line) => [...line].filter(isHanCharacter))),
   ];
   const books = [
-    readGuangyunBook(characters, displayLines),
-    readPingshuiyunBook(characters, displayLines),
+    readGuangyunBook(characters, lines, paragraphLineCounts),
+    readPingshuiyunBook(characters, lines, paragraphLineCounts),
   ].filter((book): book is ProsodyBook => book !== null);
   if (!books.length) {
     return {
@@ -59,6 +63,7 @@ export function getPoemProsody(
 function readGuangyunBook(
   characters: string[],
   lines: string[],
+  paragraphLineCounts: number[],
 ): ProsodyBook | null {
   const database = getGuangyunDatabase();
   if (!database) {
@@ -91,12 +96,14 @@ function readGuangyunBook(
     key: "guangyun",
     label: "广韵",
     lines: mapReadingLines(lines, rows),
+    paragraphLineCounts,
   };
 }
 
 function readPingshuiyunBook(
   characters: string[],
   lines: string[],
+  paragraphLineCounts: number[],
 ): ProsodyBook | null {
   const database = getPingshuiyunDatabase();
   if (!database) {
@@ -128,6 +135,7 @@ function readPingshuiyunBook(
     key: "pingshuiyun",
     label: "平水韵",
     lines: mapReadingLines(lines, readings),
+    paragraphLineCounts,
   };
 }
 

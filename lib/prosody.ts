@@ -26,6 +26,15 @@ export interface ProsodyBook {
   key: RhymeBookKey;
   label: string;
   lines: ProsodyLine[];
+  paragraphLineCounts: number[];
+}
+
+export interface ProsodyBookPayload {
+  key: RhymeBookKey;
+  label: string;
+  lines: string[];
+  readings: Record<string, CharacterReading[]>;
+  paragraphLineCounts: number[];
 }
 
 export type PoemProsody =
@@ -35,12 +44,66 @@ export type PoemProsody =
     }
   | { status: "unavailable"; message: string };
 
+export type PoemProsodyPayload =
+  | {
+      status: "ready";
+      books: ProsodyBookPayload[];
+    }
+  | { status: "unavailable"; message: string };
+
+export function toProsodyPayload(analysis: PoemProsody): PoemProsodyPayload {
+  if (analysis.status === "unavailable") {
+    return analysis;
+  }
+  return {
+    status: "ready",
+    books: analysis.books.map((book) => {
+      const readings: Record<string, CharacterReading[]> = {};
+      for (const line of book.lines) {
+        for (const token of line.tokens) {
+          if (token.readings !== null && !(token.character in readings)) {
+            readings[token.character] = token.readings;
+          }
+        }
+      }
+      return {
+        key: book.key,
+        label: book.label,
+        lines: book.lines.map((line) => line.text),
+        readings,
+        paragraphLineCounts: book.paragraphLineCounts,
+      };
+    }),
+  };
+}
+
+export function fromProsodyPayload(payload: PoemProsodyPayload): PoemProsody {
+  if (payload.status === "unavailable") {
+    return payload;
+  }
+  return {
+    status: "ready",
+    books: payload.books.map((book) => ({
+      key: book.key,
+      label: book.label,
+      lines: book.lines.map((text) => ({
+        text,
+        tokens: [...text].map((character) => ({
+          character,
+          readings: Object.hasOwn(book.readings, character)
+            ? book.readings[character]
+            : null,
+        })),
+      })),
+      paragraphLineCounts: book.paragraphLineCounts,
+    })),
+  };
+}
+
 export function supportsProsody(
-  poem: Pick<Poem, "corpus" | "uniformSentenceLength" | "sentenceCount">,
+  poem: Pick<Poem, "sentenceCount">,
 ): boolean {
-  return (poem.corpus === "ts300" || poem.corpus === "qts" || poem.corpus === "qss") &&
-    (poem.uniformSentenceLength === 5 || poem.uniformSentenceLength === 7) &&
-    (poem.sentenceCount === 4 || poem.sentenceCount === 8);
+  return poem.sentenceCount > 0;
 }
 
 export function toneLabel(readings: CharacterReading[]): "平" | "仄" | "平/仄" | "?" {

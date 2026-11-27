@@ -1278,6 +1278,12 @@ html[data-theme="dark"] .theme-icon-dark {
   margin: 0.25rem 0 0;
 }
 
+.reader-meta-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
 .prosody-controls {
   background: var(--cp-bg-elevated);
   border: 1px solid var(--cp-border);
@@ -1300,6 +1306,30 @@ html[data-theme="dark"] .theme-icon-dark {
   justify-content: space-between;
   min-height: 44px;
   gap: 1rem;
+}
+
+.prosody-switch-copy {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.4rem;
+}
+
+.prosody-loading-spinner {
+  animation:
+    ink-orbit 0.75s linear infinite,
+    prosody-spinner-reveal 0s linear 150ms forwards;
+  border: 1.5px solid var(--cp-border-strong);
+  border-radius: 50%;
+  border-top-color: var(--cp-accent);
+  height: 0.75rem;
+  opacity: 0;
+  width: 0.75rem;
+}
+
+@keyframes prosody-spinner-reveal {
+  to {
+    opacity: 1;
+  }
 }
 
 .prosody-switch input {
@@ -1366,10 +1396,6 @@ html[data-theme="dark"] .theme-icon-dark {
   letter-spacing: 0.04em;
 }
 
-.prosody-book-picker[data-disabled="true"] {
-  opacity: 0.55;
-}
-
 .prosody-book-segments {
   background: var(--cp-surface-soft);
   border: 1px solid var(--cp-border);
@@ -1428,14 +1454,6 @@ html[data-theme="dark"] .theme-icon-dark {
   outline-offset: 2px;
 }
 
-.prosody-book-segment:has(input:disabled) {
-  cursor: not-allowed;
-}
-
-.prosody-book-segment:has(input:disabled):hover span {
-  color: var(--cp-text-muted);
-}
-
 .prosody-controls-desktop {
   background: none;
   border: 0;
@@ -1454,6 +1472,15 @@ html[data-theme="dark"] .theme-icon-dark {
 .prosody-lines {
   display: grid;
   gap: 1.75rem;
+}
+
+.prosody-lines-original {
+  display: block;
+}
+
+.prosody-original-line .prosody-character,
+.prosody-original-line .prosody-ending {
+  vertical-align: bottom;
 }
 
 .prosody-couplet {
