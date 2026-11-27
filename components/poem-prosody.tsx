@@ -65,6 +65,7 @@ export function ProsodyControls({
 }) {
   const enabled = useProsodyEnabled();
   const descriptionId = useId();
+  const bookPickerId = useId();
   const available = analysis.status === "ready";
   const books = available ? analysis.books : [];
   const activeBook = useProsodyBook(books);
@@ -89,23 +90,34 @@ export function ProsodyControls({
       </label>
       {books.length > 1 && activeBook ? (
         <div className="prosody-book-picker" data-disabled={!enabled}>
-          <span className="prosody-book-label">韵书</span>
-          <label className="prosody-book-toggle">
-            <span data-active={activeBook.key === books[0].key}>{books[0].label}</span>
-            <input
-              type="checkbox"
-              role="switch"
-              aria-label="切换韵书"
-              checked={activeBook.key === books[1].key}
-              disabled={!enabled}
-              onChange={(event) => {
-                const book = books[event.target.checked ? 1 : 0];
-                window.localStorage.setItem(bookStorageKey, book.key);
-                window.dispatchEvent(new Event(bookChangeEvent));
-              }}
-            />
-            <span data-active={activeBook.key === books[1].key}>{books[1].label}</span>
-          </label>
+          <span className="prosody-book-label" id={bookPickerId}>韵书</span>
+          <div
+            className="prosody-book-segments"
+            role="radiogroup"
+            aria-labelledby={bookPickerId}
+            aria-label="切换韵书"
+          >
+            {books.map((book) => (
+              <label
+                className="prosody-book-segment"
+                data-active={activeBook.key === book.key}
+                key={book.key}
+              >
+                <input
+                  type="radio"
+                  name={`${bookPickerId}-book`}
+                  value={book.key}
+                  checked={activeBook.key === book.key}
+                  disabled={!enabled}
+                  onChange={() => {
+                    window.localStorage.setItem(bookStorageKey, book.key);
+                    window.dispatchEvent(new Event(bookChangeEvent));
+                  }}
+                />
+                <span>{book.label}</span>
+              </label>
+            ))}
+          </div>
         </div>
       ) : null}
       {analysis.status === "unavailable" ? (

@@ -84,8 +84,10 @@ describe("prosody reader", () => {
       />,
     );
     expect(controls).toContain('aria-label="切换韵书"');
-    expect(controls).toContain('data-active="true">广韵</span>');
-    expect(controls).toContain('data-active="false">平水韵</span>');
+    expect(controls).toContain('data-active="true"><input type="radio"');
+    expect(controls).toContain('checked="" value="guangyun"/><span>广韵</span>');
+    expect(controls).toContain('data-active="false"><input type="radio"');
+    expect(controls).toContain('value="pingshuiyun"/><span>平水韵</span>');
     expect(controls).toContain('data-disabled="true"');
     expect(controls).not.toContain("平仄、韵部皆依");
 
