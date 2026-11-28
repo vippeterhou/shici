@@ -32,6 +32,16 @@ const ProsodyDisplayContext = createContext<ProsodyBook | null | undefined>(
   undefined,
 );
 
+function selectProsodyBook(
+  books: ProsodyBook[],
+  bookKey: string | null,
+): ProsodyBook | null {
+  return books.find((book) => book.key === bookKey) ??
+    books.find((book) => book.key === "pingshuiyun") ??
+    books[0] ??
+    null;
+}
+
 export function ProsodyProvider({
   children,
   prosodyUrl,
@@ -48,7 +58,7 @@ export function ProsodyProvider({
   const [error, setError] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const books = analysis?.status === "ready" ? analysis.books : [];
-  const activeBook = books.find((book) => book.key === bookKey) ?? books[0] ?? null;
+  const activeBook = selectProsodyBook(books, bookKey);
   const displayBook = enabled ? activeBook : null;
 
   useEffect(() => () => request.current?.abort(), []);
@@ -173,8 +183,7 @@ export function ProsodyControls({
   const bookPickerId = useId();
   const unavailable = analysis?.status === "unavailable";
   const books = analysis?.status === "ready" ? analysis.books : [];
-  const activeBook =
-    books.find((book) => book.key === bookKey) ?? books[0] ?? null;
+  const activeBook = selectProsodyBook(books, bookKey);
   const description = unavailable ? analysis.message : error;
 
   return (
