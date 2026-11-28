@@ -37,7 +37,6 @@ function selectProsodyBook(
   bookKey: string | null,
 ): ProsodyBook | null {
   return books.find((book) => book.key === bookKey) ??
-    books.find((book) => book.key === "pingshuiyun") ??
     books[0] ??
     null;
 }

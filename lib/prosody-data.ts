@@ -48,8 +48,8 @@ export function getPoemProsody(
     ...new Set(lines.flatMap((line) => [...line].filter(isHanCharacter))),
   ];
   const books = [
-    readGuangyunBook(characters, lines, paragraphLineCounts),
     readPingshuiyunBook(characters, lines, paragraphLineCounts),
+    readGuangyunBook(characters, lines, paragraphLineCounts),
   ].filter((book): book is ProsodyBook => book !== null);
   if (!books.length) {
     return {

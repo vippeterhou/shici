@@ -89,7 +89,7 @@ describe("prosody reader", () => {
     const controls = renderToStaticMarkup(
       <ProsodyProvider
         prosodyUrl="/api/test"
-        initialAnalysis={{ status: "ready", books: [guangyun, pingshuiyun] }}
+        initialAnalysis={{ status: "ready", books: [pingshuiyun, guangyun] }}
       >
         <ProsodyControls placement="desktop" />
       </ProsodyProvider>,

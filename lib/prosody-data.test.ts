@@ -132,9 +132,10 @@ describe("poem prosody", () => {
     expect(analysis?.status).toBe("ready");
     if (analysis?.status !== "ready") throw new Error("Missing analysis");
     expect(analysis.books.map((book) => book.key)).toEqual([
-      "guangyun", "pingshuiyun",
+      "pingshuiyun", "guangyun",
     ]);
-    const guangyun = analysis.books[0];
+    const pingshuiyun = analysis.books[0];
+    const guangyun = analysis.books[1];
     expect(guangyun.lines).toHaveLength(4);
     expect(guangyun.paragraphLineCounts).toEqual([2, 2]);
     const tokens = guangyun.lines[0].tokens;
@@ -154,7 +155,6 @@ describe("poem prosody", () => {
     expect(toneLabel(guangyun.lines[3].tokens[4].readings!)).toBe("?");
     expect(rhymeLabels(guangyun.lines[3].tokens[4].readings!)).toEqual(["未录"]);
 
-    const pingshuiyun = analysis.books[1];
     expect(rhymeLabels(pingshuiyun.lines[0].tokens[0].readings!))
       .toEqual(["青韵"]);
     expect(rhymeLabels(pingshuiyun.lines[0].tokens[4].readings!))
