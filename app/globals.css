@@ -1593,6 +1593,16 @@ html[data-theme="dark"] .theme-icon-dark {
   }
 }
 
+@media (min-width: 761px) {
+  .prosody-couplet-long {
+    font-size: clamp(0.82rem, 1.4vw, 1rem);
+  }
+
+  .prosody-line-text {
+    flex-wrap: nowrap;
+  }
+}
+
 .prosody-dialog {
   background: var(--cp-surface);
   border: 1px solid var(--cp-border);

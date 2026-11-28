@@ -347,7 +347,17 @@ export function PoemBody({
         <div className={`prosody-lines${lines ? "" : " prosody-lines-original"}`}>
           {lines
             ? groupCouplets(activeBook.lines).map((couplet, coupletIndex) => (
-                <div className="prosody-couplet" key={coupletIndex}>
+                <div
+                  className={`prosody-couplet${
+                    couplet.some(
+                      (line) =>
+                        line.tokens.filter((token) => token.readings !== null).length > 7,
+                    )
+                      ? " prosody-couplet-long"
+                      : ""
+                  }`}
+                  key={coupletIndex}
+                >
                   {couplet.map((line, lineIndex) => (
                     <div className="prosody-line" key={coupletIndex * 2 + lineIndex}>
                       <div className="prosody-line-text" aria-label={line.text}>
