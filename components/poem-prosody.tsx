@@ -18,6 +18,7 @@ import {
   type ProsodyBook,
   type ProsodyToken,
 } from "@/lib/prosody";
+import { groupPoemLines } from "@/lib/poem-lines";
 
 const ProsodyContext = createContext<{
   enabled: boolean;
@@ -127,13 +128,6 @@ export function ProsodyProvider({
         {children}
       </ProsodyDisplayContext>
     </ProsodyContext>
-  );
-}
-
-function groupCouplets<T>(lines: T[]): T[][] {
-  return Array.from(
-    { length: Math.ceil(lines.length / 2) },
-    (_, index) => lines.slice(index * 2, index * 2 + 2),
   );
 }
 
@@ -275,12 +269,12 @@ export function PoemBody({
       return (
         <div className="reader-body reader-body-prosody">
           <div className="prosody-lines">
-            {groupCouplets(lines).map((couplet, coupletIndex) => (
+            {groupPoemLines(lines, (line) => line).map((lineGroup, groupIndex) => (
               <p
-                className="prosody-couplet prosody-plain-couplet"
-                key={coupletIndex}
+                className="prosody-line-group prosody-plain-line-group"
+                key={groupIndex}
               >
-                {couplet.join("")}
+                {lineGroup.join("")}
               </p>
             ))}
           </div>
@@ -345,20 +339,21 @@ export function PoemBody({
       <div className="reader-body reader-body-prosody">
         <div className={`prosody-lines${lines ? "" : " prosody-lines-original"}`}>
           {lines
-            ? groupCouplets(activeBook.lines).map((couplet, coupletIndex) => (
+            ? groupPoemLines(activeBook.lines, (line) => line.text)
+              .map((lineGroup, groupIndex) => (
                 <div
-                  className={`prosody-couplet${
-                    couplet.some(
+                  className={`prosody-line-group${
+                    lineGroup.some(
                       (line) =>
                         line.tokens.filter((token) => token.readings !== null).length > 7,
                     )
-                      ? " prosody-couplet-long"
+                      ? " prosody-line-group-long"
                       : ""
                   }`}
-                  key={coupletIndex}
+                  key={groupIndex}
                 >
-                  {couplet.map((line, lineIndex) => (
-                    <div className="prosody-line" key={coupletIndex * 2 + lineIndex}>
+                  {lineGroup.map((line, lineIndex) => (
+                    <div className="prosody-line" key={lineIndex}>
                       <div className="prosody-line-text" aria-label={line.text}>
                         {renderTokens(line)}
                       </div>

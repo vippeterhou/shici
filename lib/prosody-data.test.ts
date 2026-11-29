@@ -11,6 +11,7 @@ import {
 import {
   getPoemDisplayLines,
   getPoemProsodyLines,
+  groupPoemLines,
   splitPoemLines,
 } from "@/lib/poem-lines";
 import type { Poem } from "@/lib/types";
@@ -103,6 +104,26 @@ describe("poem prosody", () => {
     expect(value.paragraphs).toEqual([
       "清清清清瀟，清清清清思。清清清清霜，清清清清蝴。",
     ]);
+  });
+
+  it("groups display lines by punctuation with paired fallbacks", () => {
+    expect(groupPoemLines([
+      "伊我軒宮，", "奇樹青蔥，", "藹周廬兮。",
+      "冒霜停雪，", "以茂以悅，", "恣卷舒兮。",
+    ], (line) => line)).toEqual([
+      ["伊我軒宮，", "奇樹青蔥，", "藹周廬兮。"],
+      ["冒霜停雪，", "以茂以悅，", "恣卷舒兮。"],
+    ]);
+    expect(groupPoemLines([
+      "青軒桃李能幾何？", "流光欺人忽蹉跎。",
+      "多岐路，", "今安在？", "長風破浪會有時，", "直挂雲帆濟滄海。",
+    ], (line) => line)).toEqual([
+      ["青軒桃李能幾何？", "流光欺人忽蹉跎。"],
+      ["多岐路，", "今安在？"],
+      ["長風破浪會有時，", "直挂雲帆濟滄海。"],
+    ]);
+    expect(groupPoemLines(["一，", "二，", "三，"], (line) => line))
+      .toEqual([["一，", "二，",], ["三，"]]);
   });
 
   it.each(["shijing", "sc300", "qsc"])(

@@ -1483,15 +1483,15 @@ html[data-theme="dark"] .theme-icon-dark {
   vertical-align: bottom;
 }
 
-.prosody-couplet {
-  display: grid;
+.prosody-line-group {
+  display: flex;
   gap: 0;
-  grid-template-columns: repeat(2, max-content);
   justify-content: center;
 }
 
 .prosody-line {
   display: flex;
+  flex: 0 0 auto;
   justify-content: center;
   min-width: 0;
 }
@@ -1504,7 +1504,7 @@ html[data-theme="dark"] .theme-icon-dark {
   min-width: 0;
 }
 
-.reader-body .prosody-plain-couplet {
+.reader-body .prosody-plain-line-group {
   display: block;
   margin: 0;
   text-align: center;
@@ -1587,14 +1587,14 @@ html[data-theme="dark"] .theme-icon-dark {
 }
 
 @media (max-width: 760px) {
-  .prosody-couplet {
+  .prosody-line-group {
+    flex-direction: column;
     gap: 0.75rem;
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 @media (min-width: 761px) {
-  .prosody-couplet-long {
+  .prosody-line-group-long {
     font-size: clamp(0.82rem, 1.4vw, 1rem);
   }
 

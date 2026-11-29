@@ -36,7 +36,7 @@ describe("prosody reader", () => {
     expect(html).not.toContain("prosody-character");
   });
 
-  it("uses structural lines for the default couplet layout", () => {
+  it("uses structural lines for the default grouped layout", () => {
     const html = renderToStaticMarkup(
       <ProsodyProvider prosodyUrl="/api/test">
         <PoemBody
@@ -45,7 +45,7 @@ describe("prosody reader", () => {
         />
       </ProsodyProvider>,
     );
-    expect(html.match(/prosody-plain-couplet/g)).toHaveLength(2);
+    expect(html.match(/prosody-plain-line-group/g)).toHaveLength(2);
     expect(html).toContain("一一一一一，二二二二二。");
   });
 

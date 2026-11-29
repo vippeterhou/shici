@@ -45,3 +45,29 @@ export function getPoemProsodyLines(
   const lines = splitPoemLines(poem.paragraphs);
   return lines.length ? lines : null;
 }
+
+export function groupPoemLines<T>(
+  lines: T[],
+  getText: (line: T) => string,
+): T[][] {
+  const groups: T[][] = [];
+  let current: T[] = [];
+
+  for (const [index, line] of lines.entries()) {
+    current.push(line);
+    const text = getText(line).trim();
+    const isLastLine = index === lines.length - 1;
+    if (
+      text.endsWith("。") ||
+      (/[！？!?]$/u.test(text) && (current.length % 2 === 0 || isLastLine))
+    ) {
+      groups.push(current);
+      current = [];
+    }
+  }
+
+  for (let index = 0; index < current.length; index += 2) {
+    groups.push(current.slice(index, index + 2));
+  }
+  return groups;
+}
