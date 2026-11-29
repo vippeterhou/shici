@@ -1,12 +1,12 @@
 {
   "repository": "vippeterhou/shici-data",
-  "version": "v3.3.0",
+  "version": "v3.3.1",
   "schema_version": 5,
   "corpora": {
     "hwlcs": {
       "asset": "hwlcs.jsonl.gz",
       "poem_count": 1554,
-      "sha256": "b9da59c158d6d8f4b413345e6831669549ac825e7df57271d8e47a7306fea3de"
+      "sha256": "4e537a06dcd47417a61e4b1e8fc7b888d3c3c4d77e33f274ca91527318a48210"
     },
     "qsc": {
       "asset": "qsc.jsonl.gz",
@@ -16,12 +16,12 @@
     "qss": {
       "asset": "qss.jsonl.gz",
       "poem_count": 254017,
-      "sha256": "befa9603143b5eaf75dcc3759eed0525f4e16f24ceb399d4c47169ad21037d65"
+      "sha256": "8286d6856f7fc3ee64341a08ef84e04dbb7be316437d52120f3b8d7bb03c4aca"
     },
     "qts": {
       "asset": "qts.jsonl.gz",
-      "poem_count": 47605,
-      "sha256": "8b9865c6c7af6fad62862df3c99f95c32f4c2994291a274835198faa829b104b"
+      "poem_count": 47609,
+      "sha256": "eb7dd7e7b1a0f170a03ad09ae33e873723321767ecdccd01d33ce7267f87d7e7"
     },
     "sc300": {
       "asset": "sc300.jsonl.gz",
@@ -36,7 +36,7 @@
     "ts300": {
       "asset": "ts300.jsonl.gz",
       "poem_count": 320,
-      "sha256": "f6a1434b4a5f867e9e33ee2178f64cf3e272124f3a0e6aa94c4e59d361fe8a15"
+      "sha256": "ade430f940ad4a00817c32d9c44b9a1eaa03ce887278c693ac4718f7eb3562d2"
     }
   },
   "dictionaries": {
