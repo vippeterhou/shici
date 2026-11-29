@@ -49,7 +49,7 @@ describe("prosody reader", () => {
     expect(html).toContain("一一一一一，二二二二二。");
   });
 
-  it("distinguishes original polyphony from variant-search candidates", () => {
+  it("deduplicates equivalent rhyme and tone candidates", () => {
     const html = renderToStaticMarkup(
       <ReadingDetails token={{
         character: "瀟",
@@ -69,20 +69,17 @@ describe("prosody reader", () => {
         ],
       }} book={guangyun} />,
     );
-    expect(html).toContain("原字「瀟」的记录");
-    expect(html).toContain("字形映射候选");
-    expect(html).toContain("据「潚」查得：入声 · 屋韵");
-    expect(html).toContain("存在多个声韵候选");
-    expect(html).not.toContain("待定");
-    expect(html).toContain("不代表每条读音都适用于此处的「瀟」");
+    expect(html.match(/蕭韵/g)).toHaveLength(1);
+    expect(html).toContain("屋韵");
+    expect(html).toContain("<span>平声</span>");
+    expect(html).toContain("<span>入声</span>");
   });
 
-  it("explains unmatched characters without a modern-tone fallback", () => {
+  it("shows a concise empty state for unmatched characters", () => {
     const html = renderToStaticMarkup(
       <ReadingDetails token={{ character: "蝴", readings: [] }} book={guangyun} />,
     );
-    expect(html).toContain("尚未匹配到「蝴」");
-    expect(html).toContain("不使用普通话声调代替");
+    expect(html).toContain("暂无「蝴」的《广韵》记录");
   });
 
   it("keeps the rhyme book selector hidden until analysis is enabled", () => {
@@ -113,7 +110,8 @@ describe("prosody reader", () => {
         book={pingshuiyun}
       />,
     );
-    expect(details).toContain("平声 · 下平七陽（詞补字）");
+    expect(details).toContain("下平七陽");
+    expect(details).toContain("<span>平声</span>");
   });
 
   it("disables the switch with an explicit explanation if data is unavailable", () => {

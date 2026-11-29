@@ -117,7 +117,7 @@ export function toneLabel(readings: CharacterReading[]): "平" | "仄" | "平/�
 
 export function rhymeLabels(readings: CharacterReading[]): string[] {
   if (!readings.length) {
-    return ["未录"];
+    return ["—"];
   }
   return [...new Set(readings.map((reading) => reading.compactRhyme))];
 }

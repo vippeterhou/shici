@@ -1,10 +1,12 @@
 "use client";
 
+import { X } from "lucide-react";
 import {
   createContext,
   useContext,
   useEffect,
   useId,
+  useMemo,
   useRef,
   useState,
   type ReactNode,
@@ -25,13 +27,19 @@ const ProsodyContext = createContext<{
   setEnabled: (enabled: boolean) => void;
   bookKey: string | null;
   setBookKey: (bookKey: string) => void;
+  showTones: boolean;
+  setShowTones: (show: boolean) => void;
+  showAllRhymes: boolean;
+  setShowAllRhymes: (show: boolean) => void;
   analysis: PoemProsody | null;
   loading: boolean;
   error: string | null;
 } | null>(null);
-const ProsodyDisplayContext = createContext<ProsodyBook | null | undefined>(
-  undefined,
-);
+const ProsodyDisplayContext = createContext<{
+  book: ProsodyBook | null;
+  showTones: boolean;
+  showAllRhymes: boolean;
+} | undefined>(undefined);
 
 function selectProsodyBook(
   books: ProsodyBook[],
@@ -53,6 +61,8 @@ export function ProsodyProvider({
 }) {
   const [enabled, setEnabled] = useState(false);
   const [bookKey, setBookKey] = useState<string | null>(null);
+  const [showTones, setShowTones] = useState(true);
+  const [showAllRhymes, setShowAllRhymes] = useState(false);
   const [analysis, setAnalysis] = useState<PoemProsody | null>(initialAnalysis);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,6 +70,10 @@ export function ProsodyProvider({
   const books = analysis?.status === "ready" ? analysis.books : [];
   const activeBook = selectProsodyBook(books, bookKey);
   const displayBook = enabled ? activeBook : null;
+  const display = useMemo(
+    () => ({ book: displayBook, showTones, showAllRhymes }),
+    [displayBook, showTones, showAllRhymes],
+  );
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -119,12 +133,16 @@ export function ProsodyProvider({
         setEnabled: updateEnabled,
         bookKey,
         setBookKey,
+        showTones,
+        setShowTones,
+        showAllRhymes,
+        setShowAllRhymes,
         analysis,
         loading,
         error,
       }}
     >
-      <ProsodyDisplayContext value={displayBook}>
+      <ProsodyDisplayContext value={display}>
         {children}
       </ProsodyDisplayContext>
     </ProsodyContext>
@@ -148,12 +166,12 @@ function useProsody() {
   return context;
 }
 
-function useDisplayedProsodyBook(): ProsodyBook | null {
-  const book = useContext(ProsodyDisplayContext);
-  if (book === undefined) {
+function useProsodyDisplay() {
+  const display = useContext(ProsodyDisplayContext);
+  if (display === undefined) {
     throw new Error("Poem body must be rendered inside ProsodyProvider.");
   }
-  return book;
+  return display;
 }
 
 export function ProsodyControls({
@@ -168,6 +186,10 @@ export function ProsodyControls({
     setEnabled,
     bookKey,
     setBookKey,
+    showTones,
+    setShowTones,
+    showAllRhymes,
+    setShowAllRhymes,
     analysis,
     loading,
     error,
@@ -236,6 +258,32 @@ export function ProsodyControls({
           </div>
         </div>
       ) : null}
+      {enabled && activeBook ? (
+        <>
+          <label className="prosody-switch prosody-option-switch">
+            <span>平仄</span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={showTones}
+              onChange={(event) => {
+                setShowTones(event.target.checked);
+              }}
+            />
+          </label>
+          <label className="prosody-switch prosody-option-switch">
+            <span>逐字韵部</span>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={showAllRhymes}
+              onChange={(event) => {
+                setShowAllRhymes(event.target.checked);
+              }}
+            />
+          </label>
+        </>
+      ) : null}
       {enabled && notice ? <p className="prosody-notice">{notice}</p> : null}
       {description ? <p id={descriptionId}>{description}</p> : null}
     </section>
@@ -249,7 +297,11 @@ export function PoemBody({
   paragraphs: string[];
   lines: string[] | null;
 }) {
-  const activeBook = useDisplayedProsodyBook();
+  const {
+    book: activeBook,
+    showTones,
+    showAllRhymes,
+  } = useProsodyDisplay();
   const [selected, setSelected] = useState<{
     token: ProsodyToken;
     book: ProsodyBook;
@@ -288,12 +340,22 @@ export function PoemBody({
     );
   }
 
-  const renderTokens = (line: ProsodyBook["lines"][number]) => {
-    const endingIndex = line.tokens.findLastIndex((token) => token.readings !== null);
-    const ending = line.tokens[endingIndex];
-    const rhymes = rhymeLabels(ending.readings!);
+  const renderTokens = (
+    line: ProsodyBook["lines"][number],
+    showRhyme: boolean,
+  ) => {
+    const endingIndex = showRhyme
+      ? line.tokens.findLastIndex((token) => token.readings !== null)
+      : -1;
     return line.tokens.map((token, tokenIndex) => {
       if (token.readings === null) {
+        let precedingIndex = tokenIndex - 1;
+        while (precedingIndex >= 0 && line.tokens[precedingIndex].readings === null) {
+          precedingIndex--;
+        }
+        if (precedingIndex >= 0) {
+          return null;
+        }
         return (
           <span className="prosody-punctuation" aria-hidden key={tokenIndex}>
             {token.character}
@@ -301,34 +363,57 @@ export function PoemBody({
         );
       }
       const tone = toneLabel(token.readings);
+      const toneDisplay = tone === "?" ? "—" : tone;
+      const characterRhymes = showAllRhymes || tokenIndex === endingIndex
+        ? rhymeLabels(token.readings)
+        : null;
+      const characterRhymeLabel = characterRhymes?.length === 1
+        ? characterRhymes[0]
+        : characterRhymes?.map((rhyme) => rhyme.replace(/韵$/u, "")).join("/");
       const character = (
         <button
           type="button"
-          className={`prosody-character${tone === "平/仄" || tone === "?" ? " prosody-uncertain" : ""}`}
+          className="prosody-character"
+          data-show-tone={showTones}
           key={tokenIndex}
-          aria-label={`${token.character}：${tone === "?" ? "未匹配" : tone}，查看声韵候选`}
+          aria-label={`${token.character}：${tone === "?" ? "未匹配" : tone}${
+            characterRhymes ? `，${characterRhymes.join("、")}` : ""
+          }，查看声韵候选`}
           aria-haspopup="dialog"
           onClick={() => setSelected({ token, book: activeBook })}
         >
-          <span className="prosody-tone" data-tone={tone}>{tone}</span>
+          {showTones ? (
+            <span className="prosody-tone" data-tone={tone}>{toneDisplay}</span>
+          ) : null}
           <span className="prosody-glyph">{token.character}</span>
+          <span
+            className="prosody-character-rhyme"
+            data-empty={!characterRhymes}
+            aria-hidden
+          >
+            {characterRhymeLabel ?? "—"}
+          </span>
         </button>
       );
-      if (tokenIndex !== endingIndex) {
+      const trailingPunctuation: ProsodyToken[] = [];
+      for (let index = tokenIndex + 1; line.tokens[index]?.readings === null; index++) {
+        trailingPunctuation.push(line.tokens[index]);
+      }
+      if (!trailingPunctuation.length) {
         return character;
       }
       return (
-        <span className="prosody-ending" key={tokenIndex}>
+        <span
+          className="prosody-character-ending"
+          data-show-tone={showTones}
+          key={tokenIndex}
+        >
           {character}
-          <button
-            type="button"
-            className="prosody-rhyme"
-            aria-label={`句末字${ending.character}：${rhymes.join("、")}，查看声韵候选`}
-            aria-haspopup="dialog"
-            onClick={() => setSelected({ token: ending, book: activeBook })}
-          >
-            {rhymes.map((rhyme) => <span key={rhyme}>{rhyme}</span>)}
-          </button>
+          {trailingPunctuation.map((punctuation, index) => (
+            <span className="prosody-punctuation" aria-hidden key={index}>
+              {punctuation.character}
+            </span>
+          ))}
         </span>
       );
     });
@@ -355,7 +440,7 @@ export function PoemBody({
                   {lineGroup.map((line, lineIndex) => (
                     <div className="prosody-line" key={lineIndex}>
                       <div className="prosody-line-text" aria-label={line.text}>
-                        {renderTokens(line)}
+                        {renderTokens(line, lineIndex === lineGroup.length - 1)}
                       </div>
                     </div>
                   ))}
@@ -370,7 +455,10 @@ export function PoemBody({
                         aria-label={line.text}
                         key={lineIndex}
                       >
-                        {renderTokens(line)}
+                        {renderTokens(
+                          line,
+                          lineIndex === paragraphLines.length - 1,
+                        )}
                       </span>
                     ))}
                   </p>
@@ -394,15 +482,21 @@ export function PoemBody({
           }
         }}
       >
-        <header className="prosody-dialog-header">
-          <h2 id={headingId}>
-            {selected?.token.character} · {selected?.book.label}候选
-          </h2>
-          <button type="button" className="prosody-close" onClick={() => dialog.current?.close()}>
-            关闭
-          </button>
-        </header>
-        {selected ? <ReadingDetails token={selected.token} book={selected.book} /> : null}
+        <button
+          type="button"
+          className="prosody-close"
+          aria-label="关闭声韵候选"
+          onClick={() => dialog.current?.close()}
+        >
+          <X aria-hidden />
+        </button>
+        <div className="prosody-dialog-body">
+          <div className="prosody-dialog-title">
+            <h2 id={headingId}>{selected?.token.character}</h2>
+            <span>{selected?.book.label}</span>
+          </div>
+          {selected ? <ReadingDetails token={selected.token} book={selected.book} /> : null}
+        </div>
       </dialog>
     </>
   );
@@ -416,45 +510,28 @@ export function ReadingDetails({
   book: ProsodyBook;
 }) {
   const readings = token.readings ?? [];
-  const direct = readings.filter((reading) => reading.headword === token.character);
-  const variants = readings.filter((reading) => reading.headword !== token.character);
-  const uncertain = new Set(readings.map(({ tone, rhyme }) => `${tone}:${rhyme}`)).size > 1;
   if (!readings.length) {
-    return <p>尚未匹配到「{token.character}」的《{book.label}》记录，含字形映射查询；不使用普通话声调代替。</p>;
+    return (
+      <p className="prosody-empty-reading">
+        暂无「{token.character}」的《{book.label}》记录
+      </p>
+    );
   }
+  const candidates = readings.filter((reading, index) => {
+    return readings.findIndex((candidate) =>
+      candidate.displayRhyme === reading.displayRhyme &&
+      candidate.tone === reading.tone
+    ) === index;
+  });
   return (
-    <>
-      {uncertain ? <p className="prosody-detail-note">存在多个声韵候选，分别列出如下。</p> : null}
-      {direct.length ? (
-        <section className="prosody-reading-group">
-          <h3>原字「{token.character}」的记录</h3>
-          <ul>
-            {direct.map((reading) => (
-              <li key={`${reading.tone}-${reading.displayRhyme}-${reading.supplementKind ?? ""}`}>
-                {reading.tone}声 · {reading.displayRhyme}
-                {reading.supplementKind ? `（${reading.supplementKind}补字）` : ""}
-                <span>（{reading.tone === "平" ? "平" : "仄"}）</span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
-      {variants.length ? (
-        <section className="prosody-reading-group">
-          <h3>字形映射候选</h3>
-          <ul>
-            {variants.map((reading) => (
-              <li key={`${reading.headword}-${reading.tone}-${reading.displayRhyme}-${reading.supplementKind ?? ""}`}>
-                据「{reading.headword}」查得：{reading.tone}声 · {reading.displayRhyme}
-                {reading.supplementKind ? `（${reading.supplementKind}补字）` : ""}
-                <span>（{reading.tone === "平" ? "平" : "仄"}）</span>
-              </li>
-            ))}
-          </ul>
-          <p>这些是映射字形的韵书记录，不代表每条读音都适用于此处的「{token.character}」。</p>
-        </section>
-      ) : null}
-      <p className="prosody-detail-note">以上为字典候选，未经本诗语境校订；不依据格律自动选读音。</p>
-    </>
+    <ul className="prosody-reading-list">
+      {candidates.map((reading) => (
+        <li key={`${reading.displayRhyme}-${reading.tone}`}>
+          <span>{reading.tone}声</span>
+          <span>·</span>
+          <span>{reading.displayRhyme}</span>
+        </li>
+      ))}
+    </ul>
   );
 }

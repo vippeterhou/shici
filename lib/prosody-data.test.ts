@@ -174,7 +174,7 @@ describe("poem prosody", () => {
     expect(toneLabel(guangyun.lines[1].tokens[4].readings!)).toBe("平/仄");
     expect(rhymeLabels(guangyun.lines[2].tokens[4].readings!)).toEqual(["陽韵"]);
     expect(toneLabel(guangyun.lines[3].tokens[4].readings!)).toBe("?");
-    expect(rhymeLabels(guangyun.lines[3].tokens[4].readings!)).toEqual(["未录"]);
+    expect(rhymeLabels(guangyun.lines[3].tokens[4].readings!)).toEqual(["—"]);
 
     expect(rhymeLabels(pingshuiyun.lines[0].tokens[0].readings!))
       .toEqual(["青韵"]);
